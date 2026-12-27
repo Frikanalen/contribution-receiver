@@ -41,6 +41,10 @@ pull:
   # seconds), and how long the pull outlives its last reader.
   startTimeout: 20s
   closeAfter: 30s
+  # FFmpeg is ended, and MediaMTX starts the pull again, when it has sent
+  # nothing for this many seconds. Longer than the gap between two HLS
+  # segments, which are read at playing speed.
+  stallTimeout: 10
   audioBitrate: 192k
   # For a playlist with sound in several languages: language tags to prefer,
   # in order, as the playlist names them (EXT-X-MEDIA LANGUAGE). Empty, or no
