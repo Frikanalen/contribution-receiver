@@ -110,6 +110,10 @@ publishes, MediaMTX runs it, and it asks Django
   `pull.startTimeout` instead of being refused at once.
 - MediaMTX stops the relay `pull.closeAfter` after the last reader leaves,
   and restarts it if the remote end drops.
+- FFmpeg can also hang without ending, for example when the remote encoder
+  restarts and an HLS playlist's timestamps jump back. If it has sent nothing
+  for `pull.stallTimeout` seconds (30 until it has sent something), the relay
+  ends it and MediaMTX starts a new one.
 
 The address is a secret, so the relay fetches it on each start and scrubs it
 from FFmpeg's log lines. HLS is read at the speed it plays, so the picture

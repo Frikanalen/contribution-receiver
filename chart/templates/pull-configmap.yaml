@@ -166,7 +166,37 @@ data:
     fi
     # -muxdelay 0 and -flush_packets 1: send each packet as it is made,
     # rather than holding it back by the muxer's default delay.
-    ffmpeg -nostdin -hide_banner -loglevel warning \
+    #
+    # FFmpeg can also hang for good without ending (a damaged HLS segment did
+    # it on 27 Dec 2026), and the readers that keep reconnecting then stop
+    # MediaMTX from ever replacing it. So it reports its progress every second
+    # on descriptor 3, and `watchdog` ends it when it has sent nothing new for
+    # stallTimeout (30 s until it has sent something); MediaMTX then starts the relay again. `sh -c` tells the
+    # watchdog FFmpeg's process id before becoming it.
+    stall={{ .Values.pull.stallTimeout | int }}
+    watchdog() {
+      pid="" size="" still=0 limit=30
+      while IFS= read -r -t "$limit" report; do
+        case "$report" in
+          pid=*) pid="${report#pid=}" ;;
+          total_size=*)
+            if [ "$report" = "$size" ]; then still=$((still + 1)); else still=0; size="$report"; fi
+            case "$size" in total_size=[1-9]*) limit="$stall" ;; esac
+            [ "$still" -lt "$limit" ] || break
+            ;;
+        esac
+      done
+      # Here on a stall, on no report at all, or because FFmpeg ended.
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        say "FFmpeg has sent nothing for $limit s, ending it"
+        kill -TERM "$pid" 2>/dev/null
+        sleep 2
+        kill -KILL "$pid" 2>/dev/null
+      fi
+    }
+    { sh -c 'echo "pid=$$" >&3; exec "$@"' sh \
+      ffmpeg -nostdin -hide_banner -loglevel warning \
+      -progress pipe:3 -stats_period 1 \
       -protocol_whitelist "$allow" -rw_timeout 15000000 \
       "$@" \
       -c:v copy \
@@ -174,7 +204,7 @@ data:
       -c:a aac -b:a {{ .Values.pull.audioBitrate }} -ar 48000 -ac 2 \
       -avoid_negative_ts make_zero \
       -flush_packets 1 -muxdelay 0 \
-      -f mpegts "$out" 2>&1 |
+      -f mpegts "$out" 2>&1 3>&4 4>&- |
       awk -v u1="$video" -v u2="$audio" -v u3="$url" -v u4="$base" -v id="$id" '{
         # Every address that came from the pull address is as secret as it.
         split(u1 "\n" u2 "\n" u3 "\n" u4, us, "\n")
@@ -185,7 +215,8 @@ data:
         }
         print "pull-source " id ": " $0
         fflush()
-      }' >&2
+      }' >&2 4>&-
+    } 4>&1 | watchdog
     say "FFmpeg ended"
     exit 1
 {{- end }}

@@ -204,6 +204,11 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn('first_pts=0', script)
         self.assertIn('-avoid_negative_ts make_zero', script)
         self.assertIn('-i "$video" $input_options -i "$audio" -map 0:v:0 -map 1:a:0', script)
+        # An FFmpeg that hangs without ending is ended, so MediaMTX starts the
+        # relay again.
+        self.assertIn("-progress pipe:3", script)
+        self.assertIn("stall=10\n", script)
+        self.assertIn("} 4>&1 | watchdog", script)
         # Derived playlist addresses are scrubbed from the log like the address.
         self.assertIn('-v u1="$video" -v u2="$audio" -v u3="$url"', script)
         # Without a preference the first sound track is taken; with one, the
