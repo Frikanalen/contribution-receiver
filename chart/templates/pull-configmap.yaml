@@ -167,8 +167,8 @@ data:
     # -muxdelay 0 and -flush_packets 1: send each packet as it is made,
     # rather than holding it back by the muxer's default delay.
     #
-    # FFmpeg can also hang for good without ending (a damaged HLS segment did
-    # it on 27 Dec 2026), and the readers that keep reconnecting then stop
+    # FFmpeg can also hang for good without ending (HLS timestamps that jump
+    # back when the remote encoder restarts do it), and the readers that keep reconnecting then stop
     # MediaMTX from ever replacing it. So it reports its progress every second
     # on descriptor 3, and `watchdog` ends it when it has sent nothing new for
     # stallTimeout (30 s until it has sent something); MediaMTX then starts the relay again. `sh -c` tells the
